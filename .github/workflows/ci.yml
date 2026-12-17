@@ -1,0 +1,77 @@
+name: Desktop checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      memory:
+        description: Run only the two-hour Windows memory and lifecycle profile
+        type: boolean
+        default: false
+      rebrand:
+        description: Test a new product and rename on all three build hosts (desktop jobs only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}-${{ inputs.memory && 'memory' || inputs.rebrand && 'rebrand' || 'desktop' }}
+  cancel-in-progress: true
+
+jobs:
+  memory:
+    if: inputs.memory
+    runs-on: windows-latest
+    timeout-minutes: 155
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: npm run profile:memory -- 2000 --visible
+        env:
+          FORGE_SOAK_MINUTES: '120'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: memory-visible
+          path: .local/memory-visible.json
+          include-hidden-files: true
+          if-no-files-found: error
+
+  desktop:
+    if: ${{ !inputs.memory }}
+    name: desktop (${{ matrix.os }}${{ inputs.rebrand && ', rebrand' || '' }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Create and rename a product in the disposable checkout
+        if: inputs.rebrand
+        run: node .github/actions/verify-install/rebrand.mjs
+      - run: npm run check
+      - name: Test development and packaged windows
+        uses: ./.github/actions/desktop-ui
+      - name: Make unsigned distributables with production fuses
+        env:
+          DEBUG: '@malept/flatpak-bundler'
+        run: npm run make
+      - name: Verify native installs on disposable hosts
+        if: github.event_name == 'workflow_dispatch'
+        uses: ./.github/actions/verify-install
+      - name: Retain build checksums
+        uses: actions/upload-artifact@v7
+        with:
+          name: checksums-${{ runner.os }}
+          path: out/make/SHA256SUMS
+          if-no-files-found: error

@@ -1,0 +1,15 @@
+{
+  "singleQuote": true,
+  "printWidth": 105,
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "src/ipc/**",
+    "src/renderer/components/ui/**",
+    "out/**",
+    ".vite/**",
+    "package-lock.json",
+    "docs/**",
+    "*.md",
+    "assets/**"
+  ]
+}

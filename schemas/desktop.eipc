@@ -1,0 +1,75 @@
+module starter
+
+validator Trusted = AND(
+  is_main_frame is true
+  OR(
+    origin is "app://desktop"
+    AND(
+      is_packaged is false
+      protocol is "http:"
+      hostname is "127.0.0.1"
+    )
+  )
+)
+
+structure Shortcuts {
+  search: string
+  settings: string
+  sidebar: string
+  overview: string
+  newWindow: string
+  global: string
+}
+
+structure DesktopState {
+  name: string
+  version: string
+  platform: string
+  arch: string
+  electron: string
+  chromium: string
+  node: string
+  forge: string
+  scheme: string
+  packaged: boolean
+  windows: number
+  maximized: boolean
+  theme: string
+  dark: boolean
+  bindings: Shortcuts
+  shortcutUnavailable: boolean
+  language: string
+  background: boolean
+  tray: boolean
+  launch: boolean
+  canLaunch: boolean
+  osManagedStartup: boolean
+  canShortcut: boolean
+  deepLinks: boolean
+  notifications: boolean
+  shortcut: boolean
+  protocol: boolean
+  updates: boolean
+  automatic: boolean
+  channel: string
+  status: string
+  notes: string
+}
+
+[RendererAPI]
+[Validator=Trusted]
+[ContextBridge]
+interface Desktop {
+  Read() -> DesktopState
+  Change(key: string, value: string) -> boolean
+  SetShortcut(name: string, value: string) -> string
+  RecordShortcut(active: boolean) -> boolean
+  Perform(action: string) -> string
+  ShowMenu(section: string, left: number, top: number) -> boolean
+  [Event]
+  Changed(state: DesktopState)
+  [Event]
+  Navigate(route: string)
+  [Event]
+  CapturedGlobal(binding: string)
+}

@@ -1,0 +1,130 @@
+name: Prepare signed draft
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: startsWith(github.ref, 'refs/tags/v')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    environment: signing
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify release tag and repository
+        run: node scripts/verify-release.mjs
+      - uses: ./.github/actions/setup
+      - run: npm run check
+      - name: Test development and packaged windows before signing
+        uses: ./.github/actions/desktop-ui
+      - if: runner.os == 'Windows'
+        name: Sign the Windows app and MSIX
+        shell: pwsh
+        env:
+          SIGN_RELEASE: '1'
+          WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          WINDOWS_PUBLISHER: ${{ vars.WINDOWS_PUBLISHER }}
+        run: |
+          $env:WINDOWS_CERTIFICATE_FILE = Join-Path $env:RUNNER_TEMP 'release.pfx'
+          try {
+            [System.IO.File]::WriteAllBytes($env:WINDOWS_CERTIFICATE_FILE, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE_BASE64))
+            Remove-Item Env:WINDOWS_CERTIFICATE_BASE64
+            npm run make
+            if ($LASTEXITCODE) { throw 'Windows signing failed' }
+            $packages = @(Get-ChildItem -Path 'out/make/msix' -Filter '*.msix' -Recurse)
+            if (!$packages.Count) { throw 'Missing MSIX' }
+            foreach ($file in $packages) {
+              if ((Get-AuthenticodeSignature -LiteralPath $file.FullName).Status -ne 'Valid') { throw 'Untrusted MSIX signature' }
+            }
+          } finally {
+            Remove-Item -LiteralPath $env:WINDOWS_CERTIFICATE_FILE -Force -ErrorAction SilentlyContinue
+          }
+      - if: runner.os == 'macOS'
+        name: Sign and notarize the macOS app
+        shell: bash
+        env:
+          SIGN_RELEASE: '1'
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ vars.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          cert="$RUNNER_TEMP/developer-id.p12"
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          password="$(openssl rand -hex 24)"
+          trap 'security delete-keychain "$keychain" || true; rm -f "$cert"' EXIT
+          printf '%s' "$APPLE_CERTIFICATE_BASE64" | base64 -D > "$cert"
+          security create-keychain -p "$password" "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$cert" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          unset APPLE_CERTIFICATE_BASE64 APPLE_CERTIFICATE_PASSWORD
+          npm run make
+          for bundle in out/*/*.app; do
+            codesign --verify --deep --strict "$bundle"
+            xcrun stapler validate "$bundle"
+            spctl --assess --type execute "$bundle"
+          done
+      - if: runner.os == 'Linux'
+        run: npm run make
+      - name: Preserve native Forge outputs and manifests
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-${{ runner.os }}
+          path: |
+            out/make/**
+            !out/make/SHA256SUMS
+            out/make-results/**
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: publishing
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: native-*
+          merge-multiple: true
+          path: out
+      - run: node scripts/checksums.mjs
+      - name: Upload one draft without rebuilding
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "This tag already has a release."
+            exit 1
+          fi
+          npm run release
+          gh release upload "$GITHUB_REF_NAME" out/make/SHA256SUMS

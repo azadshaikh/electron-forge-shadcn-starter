@@ -1,0 +1,33 @@
+name: Prepare a Forge build host
+description: Install the pinned npm toolchain, locked dependencies and native packaging tools
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        package-manager-cache: false
+    - name: Install Linux packaging tools
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        # These tools come from Ubuntu. Keep unrelated runner feeds out of
+        # this install without changing system sources or signature checks.
+        sources=/etc/apt/sources.list.d/ubuntu.sources
+        if [[ ! -s "$sources" ]]; then sources=/etc/apt/sources.list; fi
+        test -s "$sources"
+        apt_options=(-o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+        sudo apt-get "${apt_options[@]}" update
+        sudo apt-get "${apt_options[@]}" install -y \
+          rpm fakeroot dpkg-dev libarchive-tools flatpak flatpak-builder elfutils \
+          xvfb xauth dbus-x11 openbox dunst libgtk-3-0t64 libasound2t64 libnss3 libgbm1 apparmor
+        flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+        flatpak install --user --noninteractive flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08 org.electronjs.Electron2.BaseApp//26.08
+    - shell: bash
+      run: |
+        npm install -g npm@11.21.3 --no-audit --no-fund
+        npm ci --no-fund --no-audit --foreground-scripts
+        npm audit
+        if [[ "$RUNNER_OS" == "macOS" ]]; then
+          node -e "require('appdmg')"
+        fi

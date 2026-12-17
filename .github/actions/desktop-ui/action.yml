@@ -1,0 +1,15 @@
+name: Desktop UI tests
+description: Run the development and packaged Playwright checks on each native host
+runs:
+  using: composite
+  steps:
+    - name: Test desktop windows on Windows and macOS
+      if: runner.os != 'Linux'
+      shell: bash
+      run: |
+        npm run test:dev
+        npm run test:desktop
+    - name: Test desktop windows on a virtual Linux display
+      if: runner.os == 'Linux'
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/linux.sh"

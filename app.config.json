@@ -1,0 +1,18 @@
+{
+  "id": "dev.azadshaikh.forgestarter",
+  "scheme": "forgestarter",
+  "repository": "azadshaikh/electron-forge-shadcn-starter",
+  "profileName": "",
+  "updateBase": "",
+  "starterRevision": "",
+  "features": {
+    "tray": true,
+    "notifications": true,
+    "shortcut": true,
+    "deepLinks": true,
+    "launchAtLogin": true,
+    "updates": true
+  },
+  "primaryColor": "#c8430b",
+  "secondaryColor": "#f1f2f4"
+}

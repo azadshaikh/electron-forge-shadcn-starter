@@ -1,0 +1,118 @@
+{
+  "name": "electron-forge-shadcn-starter",
+  "productName": "Forge Starter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Electron Forge 8 desktop starter with React, TypeScript and shadcn/ui",
+  "keywords": [
+    "electron",
+    "electron-forge",
+    "shadcn-ui",
+    "starter",
+    "vite",
+    "react",
+    "typescript"
+  ],
+  "author": {
+    "name": "Azad Shaikh",
+    "email": "3100402+azadshaikh@users.noreply.github.com"
+  },
+  "main": ".vite/build/main.cjs",
+  "scripts": {
+    "start": "electron-forge start",
+    "preview": "node scripts/preview.mjs",
+    "profile:memory": "node scripts/desktop-test.mjs --memory",
+    "package": "electron-forge package",
+    "make": "electron-forge make",
+    "release": "electron-forge release --from-make",
+    "lint": "oxlint && oxfmt --check",
+    "lint:fix": "oxlint --fix && oxfmt --write",
+    "typecheck": "tsc --noEmit",
+    "ipc": "generate-ipc schemas src/ipc",
+    "test": "vitest run",
+    "test:desktop": "node scripts/desktop-test.mjs",
+    "icons": "node scripts/icons.mjs",
+    "setup": "node scripts/setup.mjs",
+    "rebrand": "node scripts/setup.mjs --rebrand",
+    "branding:check": "node scripts/setup.mjs --check",
+    "check": "npm run branding:check && npm run typecheck && npm run lint && npm test",
+    "upstream": "node scripts/upstream.mjs",
+    "prepare": "npm run ipc && npm run icons",
+    "pretypecheck": "npm run ipc",
+    "prestart": "npm run ipc && npm run icons",
+    "prepreview": "npm run package",
+    "prepackage": "npm run ipc && npm run icons",
+    "premake": "npm run ipc && npm run icons",
+    "format": "oxfmt --write",
+    "test:dev": "node scripts/check-dev.mjs",
+    "postmake": "node scripts/checksums.mjs"
+  },
+  "devDependencies": {
+    "@base-ui/react": "1.9.0",
+    "@electron-forge/cli": "8.1.1",
+    "@electron-forge/core-utils": "8.1.1",
+    "@electron-forge/maker-deb": "8.1.1",
+    "@electron-forge/maker-dmg": "8.1.1",
+    "@electron-forge/maker-flatpak": "8.1.1",
+    "@electron-forge/maker-msix": "8.1.1",
+    "@electron-forge/maker-rpm": "8.1.1",
+    "@electron-forge/maker-zip": "8.1.1",
+    "@electron-forge/plugin-base": "8.1.1",
+    "@electron-forge/plugin-fuses": "8.1.1",
+    "@electron-forge/plugin-vite": "8.1.1",
+    "@electron-forge/publisher-github": "8.1.1",
+    "@electron-forge/shared-types": "8.1.1",
+    "@electron/fuses": "2.1.3",
+    "@electron/packager": "20.3.1",
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource/poppins": "5.3.1",
+    "@marshallofsound/ipc": "2.7.1",
+    "@resvg/resvg-js": "2.6.2",
+    "@tailwindcss/vite": "4.3.5",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "class-variance-authority": "0.7.1",
+    "cmdk": "1.1.1",
+    "cn": "0.5.2",
+    "electron": "45.7.0",
+    "image-size": "2.3.0",
+    "jsdom": "31.3.0",
+    "lucide-react": "1.93.0",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "playwright": "1.66.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-resizable-panels": "4.27.4",
+    "shadcn": "4.24.1",
+    "tailwindcss": "4.3.5",
+    "tw-animate-css": "1.5.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/azadshaikh/electron-forge-shadcn-starter.git"
+  },
+  "packageManager": "npm@11.21.3",
+  "engines": {
+    "node": "^24.15.0 || >=26.0.0"
+  },
+  "overrides": {
+    "@electron/rebuild": {
+      "node-gyp": "13.2.0"
+    },
+    "appdmg": {
+      "image-size": "file:../../build/compat/image-dimensions"
+    },
+    "electron-installer-common": {
+      "glob@7": "file:../../build/compat/file-glob",
+      "@electron/asar": "4.3.4"
+    }
+  },
+  "license": "MIT"
+}

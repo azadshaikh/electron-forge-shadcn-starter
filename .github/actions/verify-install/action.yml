@@ -1,0 +1,17 @@
+name: Check native installations
+description: Exercise disposable installations on fresh GitHub-hosted runners
+runs:
+  using: composite
+  steps:
+    - name: Test a temporary signed MSIX install, upgrade, downgrade rejection and removal
+      if: runner.os == 'Windows'
+      shell: powershell
+      run: '& "$env:GITHUB_ACTION_PATH\windows.ps1"'
+    - name: Verify DMG contents and test ad hoc signing on a copy
+      if: runner.os == 'macOS'
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/macos.sh"
+    - name: Install, inspect and remove DEB, RPM and Flatpak
+      if: runner.os == 'Linux'
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/linux.sh"
